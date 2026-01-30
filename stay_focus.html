@@ -43,8 +43,8 @@
                 </svg>
             </div>
             <div>
-                <p class="font-bold text-lg">セルフチェック</p>
-                <p class="text-sm opacity-90">今それってやるべきこと？</p>
+                <p class="font-bold text-lg" id="toast-title">セルフチェック</p>
+                <p class="text-sm opacity-90" id="toast-body">今それってやるべきこと？</p>
             </div>
         </div>
     </div>
@@ -75,6 +75,21 @@
                         <input type="number" id="input-minutes" value="5" min="1" max="60" class="w-full bg-transparent text-center text-xl font-mono focus:outline-none focus:ring-1 focus:ring-blue-500 rounded">
                         <span class="text-slate-400 font-medium px-2">分</span>
                         <button id="btn-apply" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-1 rounded font-semibold text-sm transition-colors">適用</button>
+                    </div>
+                </div>
+
+                <div class="mb-6">
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-2">通知メッセージの設定</label>
+                    <div class="space-y-3 bg-slate-900/50 p-3 rounded-lg border border-slate-700">
+                        <div>
+                            <label class="block text-xs text-slate-400 mb-1">タイトル</label>
+                            <input type="text" id="input-title" value="セルフチェック" maxlength="50" class="w-full bg-slate-800 text-slate-100 px-3 py-2 rounded border border-slate-600 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 mb-1">本文</label>
+                            <input type="text" id="input-body" value="今それってやるべきこと？" maxlength="100" class="w-full bg-slate-800 text-slate-100 px-3 py-2 rounded border border-slate-600 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                        </div>
+                        <button id="btn-apply-message" class="w-full bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded font-semibold text-sm transition-colors">メッセージを適用</button>
                     </div>
                 </div>
 
@@ -119,6 +134,8 @@
         let timerId = null;
         let isRunning = false;
         let audioCtx = null;
+        let notificationTitle = 'セルフチェック';
+        let notificationBody = '今それってやるべきこと？';
 
         const permissionView = document.getElementById('permission-view');
         const activeView = document.getElementById('active-view');
@@ -126,13 +143,38 @@
         const btnToggle = document.getElementById('btn-toggle');
         const btnTest = document.getElementById('btn-test');
         const btnApply = document.getElementById('btn-apply');
+        const btnApplyMessage = document.getElementById('btn-apply-message');
         const inputMinutes = document.getElementById('input-minutes');
+        const inputTitle = document.getElementById('input-title');
+        const inputBody = document.getElementById('input-body');
         const timerDisplay = document.getElementById('timer-display');
         const pulseIndicator = document.getElementById('pulse-indicator');
         const toast = document.getElementById('toast');
+        const toastTitle = document.getElementById('toast-title');
+        const toastBody = document.getElementById('toast-body');
         
         const diagPermission = document.getElementById('diag-permission');
         const diagAudio = document.getElementById('diag-audio');
+
+        // Load saved settings from localStorage
+        function loadSettings() {
+            const savedTitle = localStorage.getItem('notificationTitle');
+            const savedBody = localStorage.getItem('notificationBody');
+            if (savedTitle) {
+                notificationTitle = savedTitle;
+                inputTitle.value = savedTitle;
+            }
+            if (savedBody) {
+                notificationBody = savedBody;
+                inputBody.value = savedBody;
+            }
+        }
+
+        // Save settings to localStorage
+        function saveSettings() {
+            localStorage.setItem('notificationTitle', notificationTitle);
+            localStorage.setItem('notificationBody', notificationBody);
+        }
 
         function playBeep() {
             try {
@@ -153,6 +195,8 @@
         }
 
         function showInAppToast() {
+            toastTitle.textContent = notificationTitle;
+            toastBody.textContent = notificationBody;
             toast.classList.add('show');
             setTimeout(() => toast.classList.remove('show'), 4000);
         }
@@ -162,7 +206,7 @@
             playBeep();
             if (Notification.permission === 'granted') {
                 try {
-                    new Notification('セルフチェック', { body: '今それってやるべきこと？', silent: false });
+                    new Notification(notificationTitle, { body: notificationBody, silent: false });
                 } catch (e) { console.error(e); }
             }
         }
@@ -247,9 +291,27 @@
             applySettings();
         });
 
+        btnApplyMessage.addEventListener('click', () => {
+            const title = inputTitle.value.trim();
+            const body = inputBody.value.trim();
+            if (title) {
+                notificationTitle = title;
+            }
+            if (body) {
+                notificationBody = body;
+            }
+            saveSettings();
+            // Update toast preview immediately
+            toastTitle.textContent = notificationTitle;
+            toastBody.textContent = notificationBody;
+        });
+
         btnTest.addEventListener('click', () => {
             sendNotification();
         });
+
+        // Load settings on page load
+        loadSettings();
 
         // Diagnostic Init
         if ("Notification" in window) {
