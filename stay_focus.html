@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Focus Reminder</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .pulse {
+            display: block;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #ef4444;
+            cursor: pointer;
+            box-shadow: 0 0 0 rgba(239, 68, 68, 0.4);
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+        #toast {
+            transition: transform 0.3s ease-out, opacity 0.3s ease-out;
+            transform: translateY(-100%);
+            opacity: 0;
+        }
+        #toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex items-center justify-center font-sans overflow-hidden">
+
+    <!-- In-app Toast Notification -->
+    <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-full max-w-sm px-4 pointer-events-none">
+        <div class="bg-red-600 text-white p-4 rounded-xl shadow-2xl flex items-center space-x-4 border border-red-400">
+            <div class="bg-white/20 p-2 rounded-full">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+            </div>
+            <div>
+                <p class="font-bold text-lg">セルフチェック</p>
+                <p class="text-sm opacity-90">今それってやるべきこと？</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-md w-full p-8 bg-slate-800 rounded-2xl shadow-2xl border border-slate-700 relative z-10">
+        <header class="mb-8 text-center">
+            <h1 class="text-2xl font-bold mb-2 tracking-tight">Focus Reminder</h1>
+            <p class="text-slate-400 text-sm">定期的に「やるべきこと」を確認します</p>
+        </header>
+
+        <div id="status-container" class="mb-8 text-center">
+            <!-- Initial Permission Request -->
+            <div id="permission-view">
+                <button id="btn-start-app" class="w-full py-3 px-6 bg-blue-600 hover:bg-blue-500 transition-colors rounded-lg font-semibold mb-4">
+                    アプリを開始する
+                </button>
+                <p class="text-xs text-slate-500 leading-relaxed text-left px-2">
+                    1. 通知許可を求めます（OS設定等によりブロックされる場合があります）<br>
+                    2. ブラウザ制限回避のため、開始時に一度画面をクリックしてください。
+                </p>
+            </div>
+
+            <!-- Active Timer View -->
+            <div id="active-view" class="hidden">
+                <div class="mb-6">
+                    <label class="block text-xs font-semibold text-slate-500 uppercase tracking-widest mb-2">通知間隔の設定</label>
+                    <div class="flex items-center space-x-2 bg-slate-900/50 p-2 rounded-lg border border-slate-700">
+                        <input type="number" id="input-minutes" value="5" min="1" max="60" class="w-full bg-transparent text-center text-xl font-mono focus:outline-none focus:ring-1 focus:ring-blue-500 rounded">
+                        <span class="text-slate-400 font-medium px-2">分</span>
+                        <button id="btn-apply" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-1 rounded font-semibold text-sm transition-colors">適用</button>
+                    </div>
+                </div>
+
+                <div class="relative flex items-center justify-center mb-6 py-4 bg-slate-900/30 rounded-xl border border-slate-700/50">
+                    <div id="pulse-indicator" class="pulse mr-3"></div>
+                    <span id="timer-display" class="text-5xl font-mono tracking-wider tabular-nums">05:00</span>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <button id="btn-toggle" class="py-3 px-6 bg-red-600 hover:bg-red-500 transition-colors rounded-lg font-semibold">
+                        停止
+                    </button>
+                    <button id="btn-test" class="py-3 px-6 bg-slate-700 hover:bg-slate-600 transition-colors rounded-lg font-semibold">
+                        テスト実行
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="border-t border-slate-700 pt-6">
+            <h2 class="text-sm font-semibold text-slate-300 mb-2 font-mono uppercase tracking-tighter text-xs opacity-50">Diagnostic</h2>
+            <div class="space-y-2 text-xs text-slate-400">
+                <div class="flex justify-between">
+                    <span>Background Sync:</span>
+                    <span class="text-green-500 font-mono italic">Epoch-based logic</span>
+                </div>
+                <div class="flex justify-between">
+                    <span>Native Notification:</span>
+                    <span id="diag-permission" class="font-mono text-yellow-500">checking...</span>
+                </div>
+                <div class="flex justify-between">
+                    <span>Audio Context:</span>
+                    <span id="diag-audio" class="font-mono text-yellow-500">Waiting gesture</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let intervalSec = 300; 
+        let targetTime = 0; // Epoch time when the next notification should fire
+        let timerId = null;
+        let isRunning = false;
+        let audioCtx = null;
+
+        const permissionView = document.getElementById('permission-view');
+        const activeView = document.getElementById('active-view');
+        const btnStartApp = document.getElementById('btn-start-app');
+        const btnToggle = document.getElementById('btn-toggle');
+        const btnTest = document.getElementById('btn-test');
+        const btnApply = document.getElementById('btn-apply');
+        const inputMinutes = document.getElementById('input-minutes');
+        const timerDisplay = document.getElementById('timer-display');
+        const pulseIndicator = document.getElementById('pulse-indicator');
+        const toast = document.getElementById('toast');
+        
+        const diagPermission = document.getElementById('diag-permission');
+        const diagAudio = document.getElementById('diag-audio');
+
+        function playBeep() {
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, audioCtx.currentTime); 
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.5);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.5);
+                diagAudio.textContent = "Active";
+                diagAudio.classList.replace('text-yellow-500', 'text-green-500');
+            } catch (e) { console.warn(e); }
+        }
+
+        function showInAppToast() {
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 4000);
+        }
+
+        function sendNotification() {
+            showInAppToast();
+            playBeep();
+            if (Notification.permission === 'granted') {
+                try {
+                    new Notification('セルフチェック', { body: '今それってやるべきこと？', silent: false });
+                } catch (e) { console.error(e); }
+            }
+        }
+
+        function updateDisplay(timeLeft) {
+            const m = Math.floor(timeLeft / 60);
+            const s = timeLeft % 60;
+            timerDisplay.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        function startTimer() {
+            if (isRunning) return;
+            isRunning = true;
+            btnToggle.textContent = '停止';
+            btnToggle.classList.replace('bg-green-600', 'bg-red-600');
+            pulseIndicator.classList.add('pulse');
+
+            // Set the target time relative to current epoch
+            targetTime = Date.now() + (intervalSec * 1000);
+
+            timerId = setInterval(() => {
+                const now = Date.now();
+                let diff = targetTime - now;
+
+                if (diff <= 0) {
+                    sendNotification();
+                    // Set new target relative to now to prevent notification flood if wake up from long sleep
+                    targetTime = Date.now() + (intervalSec * 1000);
+                    diff = intervalSec * 1000;
+                }
+
+                const timeLeft = Math.max(0, Math.ceil(diff / 1000));
+                updateDisplay(timeLeft);
+            }, 1000);
+        }
+
+        function stopTimer() {
+            isRunning = false;
+            clearInterval(timerId);
+            btnToggle.textContent = '開始';
+            btnToggle.classList.replace('bg-red-600', 'bg-green-600');
+            pulseIndicator.classList.remove('pulse');
+        }
+
+        function applySettings() {
+            const mins = parseInt(inputMinutes.value);
+            if (isNaN(mins) || mins < 1) return;
+            
+            intervalSec = mins * 60;
+            
+            // If running, restart to recalculate targetTime immediately
+            if (isRunning) {
+                stopTimer();
+                startTimer();
+            } else {
+                updateDisplay(intervalSec);
+            }
+        }
+
+        // --- Event Listeners ---
+
+        btnStartApp.addEventListener('click', async () => {
+            if ("Notification" in window) {
+                const result = await Notification.requestPermission();
+                diagPermission.textContent = result;
+                diagPermission.classList.replace('text-yellow-500', result === 'granted' ? 'text-green-500' : 'text-red-500');
+            }
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            
+            permissionView.classList.add('hidden');
+            activeView.classList.remove('hidden');
+            applySettings();
+            startTimer();
+        });
+
+        btnToggle.addEventListener('click', () => {
+            if (isRunning) stopTimer();
+            else startTimer();
+        });
+
+        btnApply.addEventListener('click', () => {
+            applySettings();
+        });
+
+        btnTest.addEventListener('click', () => {
+            sendNotification();
+        });
+
+        // Diagnostic Init
+        if ("Notification" in window) {
+            diagPermission.textContent = Notification.permission;
+            if (Notification.permission === 'granted') {
+                diagPermission.classList.replace('text-yellow-500', 'text-green-500');
+            }
+        }
+    </script>
+</body>
+</html>
